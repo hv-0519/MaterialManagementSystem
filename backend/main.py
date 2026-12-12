@@ -724,7 +724,7 @@ def execute_conversion(output_material_id: int, output_qty: float, user_id: int)
                 cursor.execute("SELECT material_name, unit FROM materials WHERE id = %s", (mat_id,))
                 mat = cursor.fetchone()
                 mat_label = f"{mat['material_name']} ({mat['unit']})" if mat else f"material_id {mat_id}"
-                shortages.append(f"{mat_label} â€” need {needed_qty}, have {available}")
+                shortages.append(f"{mat_label} - need {needed_qty}, have {available}")
 
         if shortages:
             raise HTTPException(status_code=400, detail="Insufficient stock: " + "; ".join(shortages))
