@@ -4,8 +4,10 @@ import DashboardView from '@/views/DashboardView.vue'
 import RequestsView from '@/views/RequestsView.vue'
 import NewRequestView from '@/views/NewRequestView.vue'
 import ApprovalView from '@/views/ApprovalView.vue'
-import PlaceholderView from '@/views/PlaceholderView.vue'
 import ConversionView from '@/views/ConversionView.vue'
+import PurchaseOrdersView from '@/views/PurchaseOrdersView.vue'
+import MaterialReceivingView from '@/views/MaterialReceivingView.vue'
+import InventoryView from '@/views/InventoryView.vue'
 
 export const navItems = [
   {
@@ -99,7 +101,7 @@ const router = createRouter({
     {
       path: '/purchase-orders',
       name: 'purchase-orders',
-      component: PlaceholderView,
+      component: PurchaseOrdersView,
       meta: {
         title: 'Purchase Orders',
       },
@@ -108,7 +110,7 @@ const router = createRouter({
     {
       path: '/receiving',
       name: 'receiving',
-      component: PlaceholderView,
+      component: MaterialReceivingView,
       meta: {
         title: 'Material Receiving',
       },
@@ -117,7 +119,7 @@ const router = createRouter({
     {
       path: '/inventory',
       name: 'inventory',
-      component: PlaceholderView,
+      component: InventoryView,
       meta: {
         title: 'Inventory',
       },
