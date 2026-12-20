@@ -1,7 +1,9 @@
 <script setup>
 import { onMounted, ref, computed } from "vue";
 import api from "@/services/api";
+import { useToast } from "@/composables/useToast";
 import { RefreshCw, GitBranch, AlertTriangle } from "lucide-vue-next";
+import SearchableSelect from "@/components/SearchableSelect.vue";
 
 const materials = ref([]);
 const stockMap = ref({});
@@ -13,12 +15,16 @@ const recipeLoading = ref(false);
 const loading = ref(true);
 const submitting = ref(false);
 const error = ref("");
-const notice = ref("");
+const toast = useToast();
 
 const history = ref([]);
 const historyLoading = ref(true);
 const detailId = ref(null);
 const detailLines = ref(null);
+
+const materialOptions = computed(() =>
+  materials.value.map((m) => ({ value: m.id, label: m.material_name, hint: m.unit })),
+);
 
 const safeQty = computed(() => {
   const n = Number(outputQty.value);
@@ -116,18 +122,16 @@ async function submitConversion() {
     return;
 
   submitting.value = true;
-  error.value = "";
-  notice.value = "";
   try {
     const response = await api.post("/conversions", {
       output_material_id: Number(selectedMaterialId.value),
       output_qty: safeQty.value,
     });
-    notice.value = `Conversion #${response.data.transaction_id} complete — produced ${safeQty.value} unit(s).`;
+    toast.success(`Conversion #${response.data.transaction_id} complete — produced ${safeQty.value} unit(s).`);
     outputQty.value = "";
     await Promise.all([loadMaterials(), loadHistory(), loadRecipe()]);
   } catch (err) {
-    error.value = err.response?.data?.detail || "Conversion failed.";
+    toast.error(err.response?.data?.detail || "Conversion failed.");
   } finally {
     submitting.value = false;
   }
@@ -185,25 +189,29 @@ onMounted(() => {
     </div>
 
     <div v-if="error" class="feedback error" role="alert">{{ error }}</div>
-    <div v-if="notice" class="feedback success" role="status">{{ notice }}</div>
 
     <div class="layout-grid">
       <article class="panel">
         <h2>New Conversion</h2>
 
         <div class="field">
-          <label>Output Material</label>
-          <select v-model="selectedMaterialId" @change="loadRecipe">
-            <option value="" disabled>Select a material…</option>
-            <option v-for="m in materials" :key="m.id" :value="m.id">
-              {{ m.material_name }} ({{ m.unit }})
-            </option>
-          </select>
+          <label for="cv-material">Output Material</label>
+          <SearchableSelect
+            id="cv-material"
+            v-model="selectedMaterialId"
+            :options="materialOptions"
+            :loading="loading && !materials.length"
+            loading-text="Loading materials…"
+            placeholder="Select a material…"
+            search-placeholder="Search materials…"
+            @change="loadRecipe"
+          />
         </div>
 
         <div class="field">
-          <label>Output Quantity</label>
+          <label for="cv-qty">Output Quantity</label>
           <input
+            id="cv-qty"
             type="number"
             min="1"
             step="1"
@@ -305,11 +313,11 @@ onMounted(() => {
       </thead>
       <tbody>
         <tr v-for="h in history" :key="h.id" @click="openDetail(h.id)">
-          <td class="mono">#{{ h.id }}</td>
-          <td>{{ h.output_material }}</td>
-          <td class="mono">{{ h.output_qty }}</td>
-          <td>{{ h.created_by_username }}</td>
-          <td>{{ formatDateTime(h.created_at) }}</td>
+          <td class="mono h-id">#{{ h.id }}</td>
+          <td class="h-material">{{ h.output_material }}</td>
+          <td class="mono" data-label="Qty produced">{{ h.output_qty }}</td>
+          <td data-label="Run by">{{ h.created_by_username }}</td>
+          <td data-label="When">{{ formatDateTime(h.created_at) }}</td>
         </tr>
       </tbody>
     </table>
@@ -321,7 +329,7 @@ onMounted(() => {
           v-for="(l, i) in detailLines"
           :key="i"
           class="preview-row"
-          :style="{ color: l.qty_change < 0 ? '#C04A3D' : '#2F8F5B' }"
+          :class="l.qty_change < 0 ? 'neg' : 'pos'"
         >
           <span
             >{{ l.material_name }} <small>({{ l.line_type }})</small></span
@@ -341,19 +349,77 @@ onMounted(() => {
 
 <style scoped>
 .conversion-page {
-  --cv-bg: #f5f6f8;
-  --cv-surface: #ffffff;
-  --cv-border: #dfe3e8;
-  --cv-text: #1a2233;
-  --cv-muted: #5c6b7a;
-  --cv-primary: #1f3b57;
-  --cv-accent: #c77d2e;
+  --cv-bg: #F5F6F8;
+  --cv-surface: #FFFFFF;
+  --cv-border: #DFE3E8;
+  --cv-border-strong: #BAC5D0;
+  --cv-text: #1A2233;
+  --cv-muted: #5C6B7A;
+  --cv-faint: #8A96A5;
+  --cv-subtle: #EEF0F3;
+  --cv-focus: #8BA2B8;
+  --cv-primary: #1F3B57;
+  --cv-primary-hover: #2C4F70;
+  --cv-primary-text: #1F3B57;
+  --cv-accent: #A35F1D;
+  --cv-danger: #B42318;
+  --cv-danger-bg: #F8EAE8;
+  --cv-danger-border: #EBC8C4;
+  --cv-success: #176B45;
+  --cv-success-bg: #E7F4ED;
+  --cv-success-border: #B6E4C8;
+  --cv-positive: #2F8F5B;
+  --cv-warn: #A7651F;
+  --cv-warn-bg: #FBF0E2;
+  --cv-info: #3B7A9E;
+  --cv-info-bg: #E9F1F5;
+  --cv-violet: #6A5ACD;
+  --cv-violet-bg: #ECEAFA;
+  --cv-reject: #B64237;
+  --cv-reject-border: #E2B8B3;
+  --cv-reject-border-hover: #C97870;
+  --cv-short: #C04A3D;
+  --cv-low-row: #FBF2F1;
   width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 8px 0 40px;
   color: var(--cv-text);
   animation: fadeUp 0.3s ease both;
+}
+/* Dark mode: same mechanism as the app toggle (data-theme on <html>) */
+:root[data-theme="dark"] .conversion-page {
+  --cv-bg: #16202B;
+  --cv-surface: #1B2633;
+  --cv-border: #344354;
+  --cv-border-strong: #4A5C71;
+  --cv-text: #EDF2F8;
+  --cv-muted: #A9B6C6;
+  --cv-faint: #93A2B5;
+  --cv-subtle: #233040;
+  --cv-focus: #6F8FB0;
+  --cv-primary: #2F5F8F;
+  --cv-primary-hover: #3A6FA3;
+  --cv-primary-text: #9CC3EA;
+  --cv-accent: #E09A48;
+  --cv-danger: #FF9A94;
+  --cv-danger-bg: #3D2329;
+  --cv-danger-border: #6B3A43;
+  --cv-success: #6FDCA3;
+  --cv-success-bg: #173A2D;
+  --cv-success-border: #2C6650;
+  --cv-positive: #5FD08F;
+  --cv-warn: #F3BD68;
+  --cv-warn-bg: #3F3020;
+  --cv-info: #8EBCFF;
+  --cv-info-bg: #1F3550;
+  --cv-violet: #C6AEFF;
+  --cv-violet-bg: #332A4D;
+  --cv-reject: #FF9A94;
+  --cv-reject-border: #6B3A43;
+  --cv-reject-border-hover: #A35A63;
+  --cv-short: #FF9A94;
+  --cv-low-row: #33222A;
 }
 @keyframes fadeUp {
   from {
@@ -423,7 +489,7 @@ button:disabled {
   color: var(--cv-text);
 }
 .refresh-btn:hover:not(:disabled) {
-  background: #eef0f3;
+  background: var(--cv-subtle);
 }
 .feedback {
   border-radius: 7px;
@@ -432,14 +498,14 @@ button:disabled {
   margin-bottom: 17px;
 }
 .error {
-  color: #b42318;
-  background: #f8eae8;
-  border: 1px solid #ebc8c4;
+  color: var(--cv-danger);
+  background: var(--cv-danger-bg);
+  border: 1px solid var(--cv-danger-border);
 }
 .success {
-  color: #176b45;
-  background: #e7f4ed;
-  border: 1px solid #b6e4c8;
+  color: var(--cv-success);
+  background: var(--cv-success-bg);
+  border: 1px solid var(--cv-success-border);
 }
 
 .layout-grid {
@@ -471,7 +537,6 @@ button:disabled {
   color: var(--cv-muted);
   margin-bottom: 6px;
 }
-.field select,
 .field input {
   width: 100%;
   padding: 9px 11px;
@@ -482,9 +547,8 @@ button:disabled {
   background: var(--cv-bg);
   color: var(--cv-text);
 }
-.field select:focus,
 .field input:focus {
-  outline: 2px solid #8ba2b8;
+  outline: 2px solid var(--cv-focus);
   outline-offset: 1px;
 }
 
@@ -494,7 +558,7 @@ button:disabled {
 .preview-label {
   font-size: 10.5px;
   font-weight: 700;
-  color: #8a96a5;
+  color: var(--cv-faint);
   text-transform: uppercase;
   letter-spacing: 0.3px;
   margin-bottom: 8px;
@@ -504,7 +568,7 @@ button:disabled {
   justify-content: space-between;
   align-items: center;
   padding: 8px 10px;
-  background: #eef0f3;
+  background: var(--cv-subtle);
   border-radius: 6px;
   margin-bottom: 6px;
   font-size: 13px;
@@ -513,20 +577,28 @@ button:disabled {
   font-family: "IBM Plex Mono", monospace;
 }
 .preview-row.short {
-  background: #f8eae8;
-  color: #c04a3d;
+  background: var(--cv-danger-bg);
+  color: var(--cv-short);
 }
 .preview-row.short strong {
-  color: #c04a3d;
+  color: var(--cv-short);
+}
+.preview-row.neg,
+.preview-row.neg strong {
+  color: var(--cv-short);
+}
+.preview-row.pos,
+.preview-row.pos strong {
+  color: var(--cv-positive);
 }
 .remainder-note {
   font-size: 11.5px;
-  color: #8a96a5;
+  color: var(--cv-faint);
   margin-top: 4px;
 }
 .preview-empty {
   font-size: 12.5px;
-  color: #8a96a5;
+  color: var(--cv-faint);
   padding: 20px 0;
   text-align: center;
 }
@@ -539,8 +611,8 @@ button:disabled {
   color: #fff;
 }
 .run-btn:hover:not(:disabled) {
-  background: #2c4f70;
-  border-color: #2c4f70;
+  background: var(--cv-primary-hover);
+  border-color: var(--cv-primary-hover);
 }
 
 .section-heading {
@@ -585,8 +657,8 @@ button:disabled {
   text-align: left;
   font-size: 11px;
   font-weight: 600;
-  color: #8a96a5;
-  background: #eef0f3;
+  color: var(--cv-faint);
+  background: var(--cv-subtle);
   padding: 11px 16px;
   border-bottom: 1px solid var(--cv-border);
 }
@@ -598,7 +670,7 @@ button:disabled {
   border-bottom: none;
 }
 .history-table tbody tr:hover {
-  background: #eef0f3;
+  background: var(--cv-subtle);
 }
 .history-table td {
   padding: 12px 16px;
@@ -654,5 +726,80 @@ button:disabled {
   h1 {
     font-size: 25px;
   }
+  .field input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .run-btn {
+    min-height: 44px;
+  }
+}
+@media (max-width: 420px) {
+  .panel {
+    padding: 17px;
+  }
+  .preview-row {
+    gap: 10px;
+  }
+  .preview-row span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .preview-row strong {
+    flex: none;
+  }
+}
+/* ---- Phone (≤760px): history as cards, readable type, 44px targets ---- */
+@media (max-width: 760px) {
+  .eyebrow { font-size: 13px; }
+  .subtitle { font-size: 15px; }
+  button { font-size: 15px; min-height: 44px; }
+  .feedback { font-size: 15px; }
+  .field label { font-size: 15px; }
+  .preview-label { font-size: 13px; }
+  .preview-row { font-size: 15px; min-height: 40px; }
+  .remainder-note { font-size: 13px; }
+  .preview-empty { font-size: 15px; }
+  .state-panel p { font-size: 15px; }
+  .history-table,
+  .history-table tbody,
+  .history-table tr,
+  .history-table td { display: block; }
+  .history-table thead { display: none; }
+  .history-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 12px;
+    padding: 14px 16px;
+  }
+  .history-table td { padding: 0; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+  .history-table .h-id { grid-column: 1; align-self: center; }
+  .history-table .h-material { grid-column: 2 / -1; font-weight: 600; align-self: center; }
+  .history-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--cv-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .detail-modal .preview-row small { font-size: 13px; }
+
+  /* readability: comfortable leading, gentler tracking on uppercase labels */
+  h1 { font-size: 26px; letter-spacing: -.5px; }
+  .subtitle, p { line-height: 1.6; }
+  .eyebrow { letter-spacing: .06em; }
+}
+@media (max-width: 420px) {
+  .history-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-table td[data-label="When"] { grid-column: 1 / -1; }
+}
+/* ---- Tablet (761–900px): no text under 12px, 44px touch targets (phones get theirs above) ---- */
+@media (min-width: 761px) and (max-width: 900px) {
+  .eyebrow, .history-table thead th { font-size: 12px; }
+  button, .field input { min-height: 44px; }
 }
 </style>

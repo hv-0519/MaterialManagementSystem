@@ -1,17 +1,24 @@
 ﻿<script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   Search, RefreshCw, CheckCircle2, Clock3, FileText, Package,
-  Plus, X, CalendarDays, ArrowUpDown, SlidersHorizontal
+  Plus, X, ArrowUpDown, SlidersHorizontal
 } from 'lucide-vue-next'
 import api from '@/services/api'
+import SearchableSelect from '@/components/SearchableSelect.vue'
+import DatePicker from '@/components/DatePicker.vue'
 
+const typeOptions = [
+  { value: 'ALL', label: 'All types' },
+  { value: 'NEW', label: 'New' },
+  { value: 'ADVANCE', label: 'Advance' },
+]
+
+const router = useRouter()
 const requests = ref([])
-const materials = ref([])
 const loading = ref(true)
-const loadingMaterials = ref(false)
 const verifying = ref(null)
-const saving = ref(false)
 const error = ref('')
 const success = ref('')
 const search = ref('')
@@ -19,17 +26,8 @@ const activeStatus = ref('ALL')
 const typeFilter = ref('ALL')
 const dateFilter = ref('')
 const sortDirection = ref('desc')
-const showModal = ref(false)
 const page = ref(1)
 const pageSize = 8
-
-const form = ref({
-  material_id: '',
-  quantity: '',
-  request_type: 'NEW',
-  required_date: '',
-  remarks: ''
-})
 
 async function loadRequests() {
   loading.value = true
@@ -42,19 +40,6 @@ async function loadRequests() {
     error.value = 'Unable to load material requests. Check that the backend is running.'
   } finally {
     loading.value = false
-  }
-}
-
-async function loadMaterials() {
-  loadingMaterials.value = true
-  try {
-    const { data } = await api.get('/materials')
-    materials.value = Array.isArray(data) ? data : []
-  } catch (err) {
-    console.error(err)
-    error.value = err.response?.data?.detail || 'Unable to load materials.'
-  } finally {
-    loadingMaterials.value = false
   }
 }
 
@@ -74,56 +59,8 @@ async function verifyRequest(id) {
   }
 }
 
-function openModal() {
-  error.value = ''
-  success.value = ''
-  form.value = {
-    material_id: '',
-    quantity: '',
-    request_type: 'NEW',
-    required_date: '',
-    remarks: ''
-  }
-  showModal.value = true
-  if (!materials.value.length) loadMaterials()
-}
-
-function closeModal() {
-  if (!saving.value) showModal.value = false
-}
-
-async function createRequest() {
-  error.value = ''
-  success.value = ''
-
-  if (!form.value.material_id || !form.value.quantity || Number(form.value.quantity) <= 0) {
-    error.value = 'Select a material and enter a quantity greater than zero.'
-    return
-  }
-
-  saving.value = true
-  try {
-    await api.post('/material-requests', {
-      material_id: Number(form.value.material_id),
-      quantity: Number(form.value.quantity),
-      request_type: form.value.request_type,
-      required_date: form.value.required_date || null,
-      remarks: form.value.remarks.trim() || null
-    })
-    showModal.value = false
-    success.value = 'Material request created successfully.'
-    activeStatus.value = 'ALL'
-    search.value = ''
-    typeFilter.value = 'ALL'
-    dateFilter.value = ''
-    page.value = 1
-    await loadRequests()
-  } catch (err) {
-    console.error(err)
-    error.value = err.response?.data?.detail || 'Unable to create the material request.'
-  } finally {
-    saving.value = false
-  }
+function goToNewRequest() {
+  router.push('/requests/new')
 }
 
 const statusOptions = [
@@ -188,6 +125,11 @@ const paginatedRequests = computed(() => {
   return filteredRequests.value.slice(start, start + pageSize)
 })
 
+// Phone-width replacement for the tab strip: same statuses + counts in one dropdown
+const statusSelectOptions = computed(() =>
+  statusOptions.map(o => ({ value: o.value, label: o.label, hint: `${counts.value[o.value]} ${counts.value[o.value] === 1 ? 'request' : 'requests'}` })),
+)
+
 function setStatus(status) {
   activeStatus.value = status
   page.value = 1
@@ -244,7 +186,7 @@ onMounted(loadRequests)
         <button class="refresh-btn" @click="loadRequests" :disabled="loading" title="Refresh requests">
           <RefreshCw :size="16" :class="{ spin: loading }" /> Refresh
         </button>
-        <button class="add-btn" @click="openModal">
+        <button class="add-btn" @click="goToNewRequest">
           <Plus :size="17" /> Add Material Request
         </button>
       </div>
@@ -277,23 +219,42 @@ onMounted(loadRequests)
         </button>
       </div>
 
+      <div class="status-select">
+        <label class="status-select-label" for="rq-status">Status</label>
+        <SearchableSelect
+          id="rq-status"
+          :model-value="activeStatus"
+          :options="statusSelectOptions"
+          :searchable="false"
+          @change="setStatus"
+        />
+      </div>
+
       <div class="filter-panel">
         <label class="search">
           <Search :size="17" />
-          <input v-model="search" type="search" placeholder="Search request number or material..." @input="page = 1" />
+          <input v-model="search" type="search" placeholder="Search request no. or material…" @input="page = 1" />
         </label>
-        <label class="filter-control">
-          <SlidersHorizontal :size="15" />
-          <select v-model="typeFilter" @change="page = 1" aria-label="Filter by request type">
-            <option value="ALL">All types</option>
-            <option value="NEW">New</option>
-            <option value="ADVANCE">Advance</option>
-          </select>
-        </label>
-        <label class="filter-control date-filter">
-          <CalendarDays :size="15" />
-          <input type="date" v-model="dateFilter" @change="page = 1" aria-label="Filter by required date" />
-        </label>
+        <div class="filter-control">
+          <SearchableSelect
+            v-model="typeFilter"
+            :options="typeOptions"
+            :searchable="false"
+            aria-label="Filter by request type"
+            @change="page = 1"
+          >
+            <template #icon><SlidersHorizontal :size="15" /></template>
+          </SearchableSelect>
+        </div>
+        <div class="filter-control date-filter">
+          <DatePicker
+            v-model="dateFilter"
+            clearable
+            placeholder="Any required date"
+            aria-label="Filter by required date"
+            @change="page = 1"
+          />
+        </div>
         <button class="clear-btn" @click="clearFilters">Clear filters</button>
       </div>
 
@@ -306,14 +267,14 @@ onMounted(loadRequests)
         <Package :size="30" />
         <strong>No material requests found</strong>
         <span>Try changing your filters, or add a material request.</span>
-        <button class="add-btn small" @click="openModal"><Plus :size="15" /> Add Material Request</button>
+        <button class="add-btn small" @click="goToNewRequest"><Plus :size="15" /> Add Material Request</button>
       </div>
 
       <div v-else class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th><button class="sort-btn" @click="sortDirection = sortDirection === 'desc' ? 'asc' : 'desc'">Request No. <ArrowUpDown :size="13" /></button></th>
+              <th class="th-sort"><button class="sort-btn" @click="sortDirection = sortDirection === 'desc' ? 'asc' : 'desc'">Request No. <ArrowUpDown :size="13" /></button></th>
               <th>Material</th>
               <th>Quantity</th>
               <th>Type</th>
@@ -325,19 +286,19 @@ onMounted(loadRequests)
           </thead>
           <tbody>
             <tr v-for="request in paginatedRequests" :key="request.id">
-              <td><span class="request-no">{{ request.request_no }}</span></td>
-              <td>
+              <td class="c-no"><span class="request-no">{{ request.request_no }}</span></td>
+              <td class="c-material">
                 <div class="material">
                   <span class="material-icon"><Package :size="16" /></span>
                   <div><strong>{{ request.material_name || 'Material' }}</strong><small>{{ request.unit || 'Unit not specified' }}</small></div>
                 </div>
               </td>
-              <td class="quantity">{{ request.quantity }} {{ request.unit || '' }}</td>
-              <td><span class="type" :class="String(request.request_type || '').toLowerCase()">{{ request.request_type }}</span></td>
-              <td>{{ formatDate(request.required_date) }}</td>
-              <td>{{ request.created_by_username || '—' }}</td>
-              <td><span class="status" :class="statusClass(request.status)"><i />{{ statusLabel(request.status) }}</span></td>
-              <td>
+              <td class="quantity c-qty" data-label="Quantity">{{ request.quantity }} {{ request.unit || '' }}</td>
+              <td class="c-type" data-label="Type"><span class="type" :class="String(request.request_type || '').toLowerCase()">{{ request.request_type }}</span></td>
+              <td class="c-date" data-label="Required date">{{ formatDate(request.required_date) }}</td>
+              <td class="c-by" data-label="Created by">{{ request.created_by_username || '—' }}</td>
+              <td class="c-status"><span class="status" :class="statusClass(request.status)"><i />{{ statusLabel(request.status) }}</span></td>
+              <td class="c-action">
                 <button v-if="request.status === 'PENDING_VERIFICATION'" class="verify-btn"
                   :disabled="verifying === request.id" @click="verifyRequest(request.id)">
                   <RefreshCw v-if="verifying === request.id" :size="14" class="spin" />
@@ -361,55 +322,6 @@ onMounted(loadRequests)
       </footer>
     </section>
 
-    <div v-if="showModal" class="modal-backdrop" @click.self="closeModal">
-      <section class="request-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <header class="modal-head">
-          <div><p class="eyebrow">PROCUREMENT WORKFLOW</p><h2 id="modal-title">Add Material Request</h2><p>Create a new requirement for receiver verification.</p></div>
-          <button class="close-btn" @click="closeModal" :disabled="saving" aria-label="Close"><X :size="20" /></button>
-        </header>
-        <form @submit.prevent="createRequest">
-          <div v-if="error" class="modal-error">{{ error }}</div>
-          <div class="form-grid">
-            <label class="field full">
-              <span>Material <b>*</b></span>
-              <select v-model="form.material_id" required :disabled="loadingMaterials">
-                <option value="" disabled>{{ loadingMaterials ? 'Loading materials...' : 'Select a material' }}</option>
-                <option v-for="material in materials" :key="material.id" :value="String(material.id)">
-                  {{ material.material_name }}{{ material.unit ? ' (' + material.unit + ')' : '' }}
-                </option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Quantity <b>*</b></span>
-              <input v-model="form.quantity" type="number" min="0.01" step="any" placeholder="Enter quantity" required />
-            </label>
-            <label class="field">
-              <span>Request Type <b>*</b></span>
-              <select v-model="form.request_type" required>
-                <option value="NEW">New Request</option>
-                <option value="ADVANCE">Advance Request</option>
-              </select>
-            </label>
-            <label class="field full">
-              <span>Required Date</span>
-              <input v-model="form.required_date" type="date" />
-            </label>
-            <label class="field full">
-              <span>Remarks</span>
-              <textarea v-model="form.remarks" rows="3" maxlength="1000" placeholder="Add any notes about this requirement..."></textarea>
-            </label>
-          </div>
-          <div class="modal-actions">
-            <button type="button" class="cancel-btn" @click="closeModal" :disabled="saving">Cancel</button>
-            <button type="submit" class="add-btn" :disabled="saving || loadingMaterials || !materials.length">
-              <RefreshCw v-if="saving" :size="16" class="spin" />
-              <Plus v-else :size="16" />
-              {{ saving ? 'Creating...' : 'Create Request' }}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
   </div>
 </template>
 
@@ -420,17 +332,17 @@ onMounted(loadRequests)
 .page-head h1{font-size:28px;font-weight:750;letter-spacing:-.035em;margin:0 0 7px}
 .sub{font-size:14px;color:var(--c-muted);margin:0}
 .head-actions{display:flex;gap:9px;align-items:center}
-.refresh-btn,.add-btn,.verify-btn,.cancel-btn,.clear-btn,.page-buttons button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:7px;padding:10px 13px;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.refresh-btn,.add-btn,.verify-btn,.clear-btn,.page-buttons button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:7px;padding:10px 13px;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
 .refresh-btn{border:1px solid var(--c-border);background:var(--c-surface);color:var(--c-text-2)}
 .refresh-btn:hover{background:var(--c-surface-2)}
-.add-btn{border:1px solid #c77d2e;background:#c77d2e;color:#fff}
-.add-btn:hover:not(:disabled){background:#ae6823;transform:translateY(-1px)}
+.add-btn{border:1px solid #A35F1D;background:#A35F1D;color:#fff}
+.add-btn:hover:not(:disabled){background:#8A4F17;transform:translateY(-1px)}
 .add-btn:disabled,.refresh-btn:disabled{opacity:.6;cursor:wait}
 .add-btn.small{margin-top:8px;padding:8px 11px}
 .summary-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .summary-card{display:flex;align-items:center;gap:13px;text-align:left;padding:18px;background:var(--c-surface);border:1px solid var(--c-border);border-radius:10px;box-shadow:var(--shadow-xs);cursor:pointer;color:var(--c-text);transition:border-color .2s,transform .2s}
 .summary-card:hover{transform:translateY(-2px);border-color:var(--c-border-strong)}
-.summary-card.selected{border-color:#c77d2e}
+.summary-card.selected{border-color:#A35F1D}
 .summary-copy{display:flex;flex-direction:column;gap:4px}
 .summary-copy>span{font-size:13px;color:var(--c-muted);font-weight:600}
 .summary-copy strong{font-size:27px;font-weight:750;line-height:1.2}
@@ -443,20 +355,22 @@ onMounted(loadRequests)
 .panel-head h2{font-size:17px;font-weight:750;margin:0 0 4px}
 .panel-head p{font-size:13px;color:var(--c-muted);margin:0}
 .result-count{font-size:12px;font-weight:700;color:var(--c-muted);background:var(--c-surface-2);padding:7px 10px;border-radius:6px;white-space:nowrap}
+.status-select{display:none}
 .status-tabs{display:flex;gap:3px;overflow-x:auto;padding:0 18px;border-bottom:1px solid var(--c-border)}
 .status-tabs button{display:flex;align-items:center;gap:7px;white-space:nowrap;padding:13px 11px 12px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--c-muted);font:inherit;font-size:12px;font-weight:650;cursor:pointer}
 .status-tabs button:hover{color:var(--c-text)}
-.status-tabs button.active{color:#c77d2e;border-bottom-color:#c77d2e}
+.status-tabs button.active{color:#A35F1D;border-bottom-color:#A35F1D}
 .tab-count{font-size:10px;padding:2px 6px;border-radius:5px;background:var(--c-surface-2);color:var(--c-muted)}
-.status-tabs button.active .tab-count{background:#f8ead9;color:#a8621d}
+.status-tabs button.active .tab-count{background:#f8ead9;color:#8A4F17}
 .filter-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--c-border);background:var(--c-surface)}
 .search{display:flex;align-items:center;gap:9px;width:min(340px,100%);height:39px;padding:0 11px;border:1px solid var(--c-border);border-radius:7px;color:var(--c-muted);background:var(--c-bg)}
-.search:focus-within,.filter-control:focus-within{border-color:#c77d2e;box-shadow:0 0 0 3px #c77d2e20}
+.search:focus-within{border-color:#A35F1D;box-shadow:0 0 0 3px #a35f1d26}
 .search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--c-text);font:inherit;font-size:13px}
-.filter-control{display:flex;align-items:center;gap:7px;height:39px;padding:0 10px;border:1px solid var(--c-border);border-radius:7px;color:var(--c-muted);background:var(--c-bg)}
-.filter-control select,.filter-control input{max-width:160px;border:0;outline:0;background:transparent;color:var(--c-text);font:inherit;font-size:12px}
+.filter-control{width:170px;flex:none}
+.filter-control.date-filter{width:210px}
+.filter-control :deep(.ss-trigger),.filter-control :deep(.dp-trigger){min-height:39px;font-size:12.5px}
 .clear-btn{padding:8px 10px;border:0;background:transparent;color:var(--c-muted);font-size:12px}
-.clear-btn:hover{color:#c77d2e}
+.clear-btn:hover{color:#A35F1D}
 .table-wrap{width:100%;overflow-x:auto}
 table{width:100%;min-width:1000px;border-collapse:collapse;text-align:left}
 th{padding:12px 15px;background:var(--c-surface-2);border-bottom:1px solid var(--c-border);color:var(--c-muted);font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.045em;white-space:nowrap}
@@ -464,7 +378,7 @@ td{padding:14px 15px;border-bottom:1px solid var(--c-border);font-size:13px;colo
 tbody tr:hover{background:var(--c-surface-2)}
 .request-no{font-family:var(--font-mono,monospace);font-size:12px;font-weight:750;color:var(--c-text)}
 .material{display:flex;align-items:center;gap:9px}
-.material-icon{width:33px;height:33px;border-radius:8px;display:grid;place-items:center;color:#c77d2e;background:#fbf0e2;flex:none}
+.material-icon{width:33px;height:33px;border-radius:8px;display:grid;place-items:center;color:#A35F1D;background:#fbf0e2;flex:none}
 .material div{display:flex;flex-direction:column;gap:3px}
 .material strong{font-weight:700;color:var(--c-text)}
 .material small{font-size:11px;color:var(--c-muted)}
@@ -477,8 +391,8 @@ tbody tr:hover{background:var(--c-surface-2)}
 .status.rejected{color:var(--c-danger);background:var(--c-danger-bg)}
 .status.other{color:var(--c-muted);background:var(--c-surface-2)}
 .status i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
-.verify-btn{padding:7px 10px;color:white;background:#c77d2e;border:1px solid #c77d2e;font-size:12px}
-.verify-btn:hover:not(:disabled){background:#ae6823}
+.verify-btn{padding:7px 10px;color:white;background:#A35F1D;border:1px solid #A35F1D;font-size:12px}
+.verify-btn:hover:not(:disabled){background:#8A4F17}
 .verify-btn:disabled{opacity:.6;cursor:wait}
 .verified-label{display:inline-flex;align-items:center;gap:5px;color:var(--c-success);font-size:12px;font-weight:650}
 .sort-btn{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:inherit;font:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;padding:0}
@@ -494,55 +408,75 @@ tbody tr:hover{background:var(--c-surface-2)}
 .success-box{color:var(--c-success);background:var(--c-success-bg);border-color:var(--c-success)}
 .spin{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.modal-backdrop{position:fixed;inset:0;z-index:1000;background:#101923a8;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(3px)}
-.request-modal{width:min(560px,100%);max-height:calc(100vh - 40px);overflow-y:auto;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;box-shadow:var(--shadow-lg);color:var(--c-text)}
-.modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:23px 24px 19px;border-bottom:1px solid var(--c-border)}
-.modal-head h2{font-size:21px;font-weight:750;margin:0 0 5px}
-.modal-head p:not(.eyebrow){font-size:13px;color:var(--c-muted);margin:0}
-.close-btn{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--c-border);border-radius:7px;background:var(--c-surface);color:var(--c-muted);cursor:pointer}
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:17px;padding:22px 24px}
-.field{display:flex;flex-direction:column;gap:7px;min-width:0}
-.field.full{grid-column:1/-1}
-.field>span{font-size:13px;font-weight:700;color:var(--c-text-2)}
-.field b{color:#c77d2e}
-.field input,.field select,.field textarea{width:100%;box-sizing:border-box;padding:10px 11px;border:1px solid var(--c-border);border-radius:7px;background:var(--c-bg);color:var(--c-text);font:inherit;font-size:13px;outline:0}
-.field input:focus,.field select:focus,.field textarea:focus{border-color:#c77d2e;box-shadow:0 0 0 3px #c77d2e20}
-.field textarea{resize:vertical}
-.modal-actions{display:flex;justify-content:flex-end;gap:9px;padding:16px 24px 22px;border-top:1px solid var(--c-border)}
-.cancel-btn{border:1px solid var(--c-border);background:var(--c-surface);color:var(--c-text-2)}
-.cancel-btn:hover{background:var(--c-surface-2)}
-.modal-error{margin:16px 24px 0;padding:10px 12px;border-radius:7px;background:var(--c-danger-bg);color:var(--c-danger);font-size:12px}
 @media(max-width:1000px){.summary-row{grid-template-columns:1fr 1fr}.summary-card:last-child{grid-column:1/-1}.filter-panel{align-items:stretch}.search{width:100%;flex-basis:100%}}
-@media(max-width:650px){.requests-page{gap:16px}.page-head{align-items:flex-start;flex-direction:column}.page-head h1{font-size:24px}.head-actions{width:100%}.head-actions button{flex:1}.summary-row{grid-template-columns:1fr}.summary-card:last-child{grid-column:auto}.panel-head{padding:16px;align-items:flex-start}.status-tabs{padding:0 10px}.filter-panel{padding:12px}.filter-control{flex:1;min-width:0}.filter-control select,.filter-control input{width:100%;min-width:0}.pagination{padding:13px}.form-grid{grid-template-columns:1fr;padding:18px}.field.full{grid-column:auto}.modal-head{padding:19px}.modal-actions{padding:15px 18px 19px}}
+@media(max-width:650px){.requests-page{gap:16px}.page-head{align-items:flex-start;flex-direction:column}.page-head h1{font-size:24px}.head-actions{width:100%}.head-actions button{flex:1}.summary-row{grid-template-columns:1fr}.summary-card:last-child{grid-column:auto}.panel-head{padding:16px;align-items:flex-start}.status-tabs{padding:0 10px}.filter-panel{padding:12px}.filter-control,.filter-control.date-filter{flex:1 1 160px;width:auto;min-width:0}.pagination{padding:13px}}
+@media(max-width:760px){.verify-btn,.page-buttons button{min-height:38px}.clear-btn{min-height:39px}.notice button{width:32px;height:32px}.panel-head{flex-wrap:wrap}}
+@media(max-width:420px){.head-actions{flex-wrap:wrap}.head-actions .add-btn{flex-basis:100%;order:-1}.filter-control{flex-basis:100%}.clear-btn{width:100%}.pagination{justify-content:center;text-align:center}.page-buttons{width:100%;justify-content:space-between}}
 
-/* Material type dropdown: readable dark options */
-.requests-page .filter-control select {
-  color-scheme: dark !important;
-  background: #111a24 !important;
-  color: #e8edf5 !important;
+/* Dark mode: same mechanism as the app toggle (data-theme on <html>) */
+:root[data-theme="dark"] .status-tabs button.active{color:#e09a48;border-bottom-color:#e09a48}
+:root[data-theme="dark"] .status-tabs button.active .tab-count{background:#3f3020;color:#f3bd68}
+:root[data-theme="dark"] .material-icon{background:#3f3020;color:#f3bd68}
+:root[data-theme="dark"] .search:focus-within{border-color:#e09a48;box-shadow:0 0 0 3px #e09a4833}
+:root[data-theme="dark"] .clear-btn:hover{color:#e09a48}
+/* ---- Tablet + phone (≤900px): touch targets and stacked request cards ---- */
+@media(max-width:900px){
+  .sort-btn,.page-buttons button,.clear-btn{min-height:44px}
+  .sort-btn{padding:0 4px}
+  .page-buttons button{min-width:44px}
+  .search{height:44px}
+  .search input{height:100%}
+  .eyebrow,.tab-count,th,.material small,.type,.status{font-size:12px}
+  .filter-control :deep(.ss-trigger),.filter-control :deep(.dp-trigger){min-height:44px}
+  .table-wrap{overflow-x:visible}
+  table{min-width:0}
+  table,tbody,tr,td{display:block}
+  thead,thead tr{display:block}
+  thead th{display:none}
+  thead th.th-sort{display:block;width:100%;padding:0 16px}
+  tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:16px;border-bottom:1px solid var(--c-border)}
+  tbody tr:hover{background:transparent}
+  td{padding:0;border:0;white-space:normal;min-width:0}
+  td[data-label]{display:flex;flex-direction:column;gap:3px}
+  td[data-label]::before{content:attr(data-label);font-size:12px;font-weight:650;color:var(--c-muted);text-transform:uppercase;letter-spacing:.04em}
+  td[data-label]>span{align-self:flex-start}
+  .c-no{grid-row:1;grid-column:1;align-self:center}
+  .c-status{grid-row:1;grid-column:2;justify-self:end;align-self:center}
+  .c-status .status{white-space:nowrap}
+  .c-action:not(:has(button)){display:none}
+  .c-material,.c-action{grid-column:1/-1}
+  .c-action .verify-btn{width:100%;min-height:44px}
+  .c-action .verified-label{min-height:24px}
 }
+/* ---- Phone (≤760px): readable type; status strip collapses to a dropdown ---- */
+@media(max-width:760px){
+  .status-tabs{display:none}
+  .status-select{display:flex;flex-direction:column;gap:6px;padding:14px 12px 0;border-top:1px solid var(--c-border)}
+  .status-select-label{font-size:15px;font-weight:650;color:var(--c-text-2)}
+  .filter-panel{border-top:0}
+  .eyebrow{font-size:13px}
+  .sub,.panel-head p{font-size:15px}
+  .refresh-btn,.add-btn,.verify-btn,.clear-btn,.page-buttons button{font-size:15px;min-height:44px}
+  .result-count{font-size:13px}
+  .status-tabs button{font-size:15px;min-height:44px}
+  .tab-count{font-size:13px}
+  .search input{font-size:16px}
+  .filter-control :deep(.ss-trigger),.filter-control :deep(.dp-trigger){font-size:16px}
+  td{font-size:15px}
+  th{font-size:13px}
+  .request-no{font-size:15px}
+  .material strong{font-size:16px}
+  .material small{font-size:13px}
+  .type,.status{font-size:13px}
+  .verified-label{font-size:15px}
+  .pagination{font-size:14px}
+  .notice{font-size:15px}
+  .notice button{width:44px;height:44px}
+  .empty{font-size:15px}
 
-.requests-page .filter-control select option {
-  background-color: #1b2735 !important;
-  color: #e8edf5 !important;
+  /* readability: comfortable leading, gentler tracking on uppercase labels */
+  h1, .page-head h1 { font-size: 26px; letter-spacing: -.5px; }
+  .subtitle, p { line-height: 1.6; }
+  .eyebrow { letter-spacing: .06em; }
 }
 </style>
-
-
-/* Fix native filter dropdown contrast */
-.requests-page .filter-control select {
-  color-scheme: dark;
-  background-color: #111a24;
-  color: #e8edf5;
-}
-
-.requests-page .filter-control select option {
-  background-color: #1b2735;
-  color: #e8edf5;
-}
-
-.requests-page .filter-control select option:checked {
-  background-color: #30465d;
-  color: #ffffff;
-}
-

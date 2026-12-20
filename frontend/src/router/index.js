@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-import DashboardView from '@/views/DashboardView.vue'
 import RequestsView from '@/views/RequestsView.vue'
 import NewRequestView from '@/views/NewRequestView.vue'
 import ApprovalView from '@/views/ApprovalView.vue'
@@ -10,12 +9,6 @@ import MaterialReceivingView from '@/views/MaterialReceivingView.vue'
 import InventoryView from '@/views/InventoryView.vue'
 
 export const navItems = [
-  {
-    path: '/dashboard',
-    name: 'dashboard',
-    label: 'Dashboard',
-    icon: 'LayoutDashboard',
-  },
   {
     path: '/requests',
     name: 'requests',
@@ -60,16 +53,7 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/dashboard',
-    },
-
-    {
-      path: '/dashboard',
-      name: 'dashboard',
-      component: DashboardView,
-      meta: {
-        title: 'Dashboard',
-      },
+      redirect: '/requests',
     },
 
     {

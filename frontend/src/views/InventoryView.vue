@@ -105,16 +105,74 @@ onMounted(loadInventory)
   --iv-bg: #F5F6F8;
   --iv-surface: #FFFFFF;
   --iv-border: #DFE3E8;
+  --iv-border-strong: #BAC5D0;
   --iv-text: #1A2233;
   --iv-muted: #5C6B7A;
+  --iv-faint: #8A96A5;
+  --iv-subtle: #EEF0F3;
+  --iv-focus: #8BA2B8;
   --iv-primary: #1F3B57;
-  --iv-accent: #C77D2E;
+  --iv-primary-hover: #2C4F70;
+  --iv-primary-text: #1F3B57;
+  --iv-accent: #A35F1D;
+  --iv-danger: #B42318;
+  --iv-danger-bg: #F8EAE8;
+  --iv-danger-border: #EBC8C4;
+  --iv-success: #176B45;
+  --iv-success-bg: #E7F4ED;
+  --iv-success-border: #B6E4C8;
+  --iv-positive: #2F8F5B;
+  --iv-warn: #A7651F;
+  --iv-warn-bg: #FBF0E2;
+  --iv-info: #3B7A9E;
+  --iv-info-bg: #E9F1F5;
+  --iv-violet: #6A5ACD;
+  --iv-violet-bg: #ECEAFA;
+  --iv-reject: #B64237;
+  --iv-reject-border: #E2B8B3;
+  --iv-reject-border-hover: #C97870;
+  --iv-short: #C04A3D;
+  --iv-low-row: #FBF2F1;
   width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 8px 0 40px;
   color: var(--iv-text);
   animation: fadeUp .3s ease both;
+}
+/* Dark mode: same mechanism as the app toggle (data-theme on <html>) */
+:root[data-theme="dark"] .iv-page {
+  --iv-bg: #16202B;
+  --iv-surface: #1B2633;
+  --iv-border: #344354;
+  --iv-border-strong: #4A5C71;
+  --iv-text: #EDF2F8;
+  --iv-muted: #A9B6C6;
+  --iv-faint: #93A2B5;
+  --iv-subtle: #233040;
+  --iv-focus: #6F8FB0;
+  --iv-primary: #2F5F8F;
+  --iv-primary-hover: #3A6FA3;
+  --iv-primary-text: #9CC3EA;
+  --iv-accent: #E09A48;
+  --iv-danger: #FF9A94;
+  --iv-danger-bg: #3D2329;
+  --iv-danger-border: #6B3A43;
+  --iv-success: #6FDCA3;
+  --iv-success-bg: #173A2D;
+  --iv-success-border: #2C6650;
+  --iv-positive: #5FD08F;
+  --iv-warn: #F3BD68;
+  --iv-warn-bg: #3F3020;
+  --iv-info: #8EBCFF;
+  --iv-info-bg: #1F3550;
+  --iv-violet: #C6AEFF;
+  --iv-violet-bg: #332A4D;
+  --iv-reject: #FF9A94;
+  --iv-reject-border: #6B3A43;
+  --iv-reject-border-hover: #A35A63;
+  --iv-short: #FF9A94;
+  --iv-low-row: #33222A;
 }
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(7px); }
@@ -170,7 +228,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   border: 1px solid var(--iv-border);
   color: var(--iv-text);
 }
-.refresh-btn:hover:not(:disabled) { background: #EEF0F3; }
+.refresh-btn:hover:not(:disabled) { background: var(--iv-subtle); }
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -200,7 +258,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   height: 100%;
   background: var(--iv-primary);
 }
-.summary-card.low::before { background: #B42318; }
+.summary-card.low::before { background: var(--iv-danger); }
 .summary-label {
   color: var(--iv-muted);
   font-size: 12px;
@@ -213,7 +271,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   letter-spacing: -1px;
   line-height: 1.2;
 }
-.summary-note { font-size: 11px; color: #8A96A5; }
+.summary-note { font-size: 11px; color: var(--iv-faint); }
 .section-heading {
   display: flex;
   align-items: center;
@@ -238,14 +296,14 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   font-size: 13px;
   min-width: 220px;
 }
-.search-input:focus { outline: 2px solid #8BA2B8; outline-offset: 1px; }
+.search-input:focus { outline: 2px solid var(--iv-focus); outline-offset: 1px; }
 .feedback {
   border-radius: 7px;
   padding: 12px 15px;
   font-size: 13px;
   margin-bottom: 17px;
 }
-.error { color: #B42318; background: #F8EAE8; border: 1px solid #EBC8C4; }
+.error { color: var(--iv-danger); background: var(--iv-danger-bg); border: 1px solid var(--iv-danger-border); }
 .state-panel {
   text-align: center;
   padding: 50px 20px;
@@ -274,7 +332,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 }
 .inv-row:last-child { border-bottom: none; }
 .inv-head {
-  background: #EEF0F3;
+  background: var(--iv-subtle);
   color: var(--iv-muted);
   font-size: 11px;
   font-weight: 700;
@@ -282,13 +340,13 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   text-transform: uppercase;
 }
 .inv-name { font-weight: 600; color: var(--iv-text); }
-.inv-row.low { background: #FBF2F1; }
+.inv-row.low { background: var(--iv-low-row); }
 .low-tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: #F8EAE8;
-  color: #B42318;
+  background: var(--iv-danger-bg);
+  color: var(--iv-danger);
   border-radius: 5px;
   padding: 3px 7px;
   font-size: 10px;
@@ -305,5 +363,38 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .inv-row { grid-template-columns: 1.6fr 1fr 1fr; grid-template-areas: none; row-gap: 4px; }
   .inv-row > span:nth-child(4), .inv-row > span:nth-child(5) { grid-column: span 3; font-size: 12px; color: var(--iv-muted); }
   .inv-head > span:nth-child(4), .inv-head > span:nth-child(5) { display: none; }
+  .inv-row:not(.inv-head) > span:nth-child(4)::before { content: "Low-stock threshold: "; }
+  .inv-row:not(.inv-head) > span:nth-child(5):empty { display: none; }
+  .search-input { min-width: 0; min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 420px) {
+  .inv-row { padding: 12px 14px; gap: 8px; }
+  .inv-row > span { min-width: 0; overflow-wrap: anywhere; }
+}
+/* ---- Phone (≤760px): readable type + 44px touch targets ---- */
+@media (max-width: 760px) {
+  .eyebrow { font-size: 13px; }
+  .subtitle, .section-heading p { font-size: 15px; }
+  button { font-size: 15px; min-height: 44px; }
+  .summary-label { font-size: 15px; }
+  .summary-note { font-size: 13px; }
+  .queue-count { font-size: 13px; }
+  .feedback { font-size: 15px; }
+  .state-panel p { font-size: 15px; }
+  .search-input { font-size: 16px; }
+  .inv-row { font-size: 15px; }
+  .inv-head { font-size: 13px; }
+  .inv-row:not(.inv-head) > span:nth-child(4) { font-size: 15px; }
+  .low-tag { font-size: 13px; padding: 4px 8px; }
+
+  /* readability: comfortable leading, gentler tracking on uppercase labels */
+  h1 { font-size: 26px; letter-spacing: -.5px; }
+  .subtitle, p { line-height: 1.6; }
+  .eyebrow { letter-spacing: .06em; }
+}
+/* ---- Tablet (761–900px): no text under 12px, 44px touch targets (phones get theirs above) ---- */
+@media (min-width: 761px) and (max-width: 900px) {
+  .eyebrow, .summary-note, .inv-head, .low-tag { font-size: 12px; }
+  button, .search-input { min-height: 44px; }
 }
 </style>

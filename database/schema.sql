@@ -1,5 +1,5 @@
 ﻿-- schema.sql  —  Material Management System (mms_prototype)
--- Re-runnable: drops existing tables, then recreates all 10.
+-- Re-runnable: drops existing tables, then recreates all 11.
 -- Load with:  mysql -u root -p < schema.sql
 
 CREATE DATABASE IF NOT EXISTS mms_prototype
@@ -14,6 +14,7 @@ DROP TABLE IF EXISTS inventory;
 DROP TABLE IF EXISTS material_receiving;
 DROP TABLE IF EXISTS purchase_orders;
 DROP TABLE IF EXISTS material_requests;
+DROP TABLE IF EXISTS products;
 DROP TABLE IF EXISTS materials;
 DROP TABLE IF EXISTS users;
 
@@ -26,6 +27,37 @@ CREATE TABLE materials (
     id             INT AUTO_INCREMENT PRIMARY KEY,
     material_name  VARCHAR(150) NOT NULL,
     unit           VARCHAR(30)  NOT NULL
+) ENGINE=InnoDB;
+
+-- Product / variant catalog (sits alongside materials). Plain indexes only, no FK constraints.
+CREATE TABLE products (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  variant_group_id int(11) DEFAULT NULL,
+  name varchar(255) NOT NULL,
+  size varchar(50) DEFAULT NULL,
+  color varchar(50) DEFAULT NULL,
+  color_code char(7) DEFAULT NULL,
+  image_url varchar(500) DEFAULT NULL,
+  purchase_price decimal(10,2) DEFAULT 0.00,
+  selling_price decimal(10,2) NOT NULL DEFAULT 0.00,
+  created_by int(11) DEFAULT NULL,
+  created_at datetime DEFAULT current_timestamp(),
+  updated_by int(11) DEFAULT NULL,
+  updated_at datetime DEFAULT current_timestamp(),
+  active tinyint(4) DEFAULT 1,
+  quantity int(11) NOT NULL DEFAULT 0,
+  reorder_level int(11) DEFAULT NULL,
+  brand int(11) DEFAULT NULL,
+  hsn_code varchar(8) DEFAULT NULL,
+  description varchar(255) DEFAULT NULL,
+  category_id int(11) DEFAULT NULL,
+  ledger_cutoff_at timestamp NULL DEFAULT NULL COMMENT 'Hide stock_transactions older than this when rendering the ledger drawer. NULL = use global cutoff.',
+  PRIMARY KEY (id),
+  KEY fk_created_by (created_by),
+  KEY fk_products_updated_by (updated_by),
+  KEY fk_products_brands (brand),
+  KEY fk_products_categories (category_id),
+  KEY fk_products_variant_group (variant_group_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE material_requests (

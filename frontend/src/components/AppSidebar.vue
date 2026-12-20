@@ -1,7 +1,7 @@
 ﻿<script setup>
 import { RouterLink } from 'vue-router'
 import {
-  LayoutDashboard, FileText, ShieldCheck, ShoppingCart, PackageCheck, Boxes,
+  FileText, ShieldCheck, ShoppingCart, PackageCheck, Boxes, GitBranch,
   PanelLeftClose, PanelLeftOpen, X, HelpCircle, Hexagon,
 } from 'lucide-vue-next'
 import { navItems } from '@/router'
@@ -9,12 +9,11 @@ import { navItems } from '@/router'
 defineProps({ collapsed: Boolean, mobileOpen: Boolean })
 defineEmits(['toggle', 'close'])
 
-const icons = { LayoutDashboard, FileText, ShieldCheck, ShoppingCart, PackageCheck, Boxes }
+const icons = { FileText, ShieldCheck, ShoppingCart, PackageCheck, Boxes, GitBranch }
 
 const groups = [
-  { label: 'Overview', items: navItems.slice(0, 1) },
-  { label: 'Procure', items: navItems.slice(1, 4) },
-  { label: 'Fulfil', items: navItems.slice(4) },
+  { label: 'Procure', items: navItems.slice(0, 3) },
+  { label: 'Fulfil', items: navItems.slice(3) },
 ]
 </script>
 
@@ -125,7 +124,8 @@ const groups = [
   .sb.is-collapsed .item__badge { display: grid; }
   .sb.is-collapsed .sb__brand { justify-content: flex-start; padding: 0 20px; }
   .sb.is-collapsed .item { justify-content: flex-start; padding: 0 12px; }
-  .mobile-only { display: grid; }
+  .mobile-only { display: grid; width: 44px; height: 44px; }
+  .item { min-height: 44px; }
   .collapse { display: none; }
 }
 </style>

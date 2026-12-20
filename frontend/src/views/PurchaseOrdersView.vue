@@ -127,16 +127,74 @@ onMounted(loadOrders)
   --po-bg: #F5F6F8;
   --po-surface: #FFFFFF;
   --po-border: #DFE3E8;
+  --po-border-strong: #BAC5D0;
   --po-text: #1A2233;
   --po-muted: #5C6B7A;
+  --po-faint: #8A96A5;
+  --po-subtle: #EEF0F3;
+  --po-focus: #8BA2B8;
   --po-primary: #1F3B57;
-  --po-accent: #C77D2E;
+  --po-primary-hover: #2C4F70;
+  --po-primary-text: #1F3B57;
+  --po-accent: #A35F1D;
+  --po-danger: #B42318;
+  --po-danger-bg: #F8EAE8;
+  --po-danger-border: #EBC8C4;
+  --po-success: #176B45;
+  --po-success-bg: #E7F4ED;
+  --po-success-border: #B6E4C8;
+  --po-positive: #2F8F5B;
+  --po-warn: #A7651F;
+  --po-warn-bg: #FBF0E2;
+  --po-info: #3B7A9E;
+  --po-info-bg: #E9F1F5;
+  --po-violet: #6A5ACD;
+  --po-violet-bg: #ECEAFA;
+  --po-reject: #B64237;
+  --po-reject-border: #E2B8B3;
+  --po-reject-border-hover: #C97870;
+  --po-short: #C04A3D;
+  --po-low-row: #FBF2F1;
   width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 8px 0 40px;
   color: var(--po-text);
   animation: fadeUp .3s ease both;
+}
+/* Dark mode: same mechanism as the app toggle (data-theme on <html>) */
+:root[data-theme="dark"] .po-page {
+  --po-bg: #16202B;
+  --po-surface: #1B2633;
+  --po-border: #344354;
+  --po-border-strong: #4A5C71;
+  --po-text: #EDF2F8;
+  --po-muted: #A9B6C6;
+  --po-faint: #93A2B5;
+  --po-subtle: #233040;
+  --po-focus: #6F8FB0;
+  --po-primary: #2F5F8F;
+  --po-primary-hover: #3A6FA3;
+  --po-primary-text: #9CC3EA;
+  --po-accent: #E09A48;
+  --po-danger: #FF9A94;
+  --po-danger-bg: #3D2329;
+  --po-danger-border: #6B3A43;
+  --po-success: #6FDCA3;
+  --po-success-bg: #173A2D;
+  --po-success-border: #2C6650;
+  --po-positive: #5FD08F;
+  --po-warn: #F3BD68;
+  --po-warn-bg: #3F3020;
+  --po-info: #8EBCFF;
+  --po-info-bg: #1F3550;
+  --po-violet: #C6AEFF;
+  --po-violet-bg: #332A4D;
+  --po-reject: #FF9A94;
+  --po-reject-border: #6B3A43;
+  --po-reject-border-hover: #A35A63;
+  --po-short: #FF9A94;
+  --po-low-row: #33222A;
 }
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(7px); }
@@ -192,7 +250,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   border: 1px solid var(--po-border);
   color: var(--po-text);
 }
-.refresh-btn:hover:not(:disabled) { background: #EEF0F3; }
+.refresh-btn:hover:not(:disabled) { background: var(--po-subtle); }
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -223,7 +281,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   background: var(--po-primary);
 }
 .summary-card:nth-child(2)::before { background: var(--po-accent); }
-.summary-card:nth-child(3)::before { background: #2F8F5B; }
+.summary-card:nth-child(3)::before { background: var(--po-positive); }
 .summary-label, .details-grid span {
   color: var(--po-muted);
   font-size: 12px;
@@ -236,7 +294,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   letter-spacing: -1px;
   line-height: 1.2;
 }
-.summary-note { font-size: 11px; color: #8A96A5; }
+.summary-note { font-size: 11px; color: var(--po-faint); }
 .section-heading {
   display: flex;
   align-items: center;
@@ -254,7 +312,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   color: var(--po-muted);
   font-size: 12px;
   white-space: nowrap;
-  background: #EEF0F3;
+  background: var(--po-subtle);
   border-radius: 5px;
   padding: 6px 9px;
 }
@@ -268,7 +326,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   transition: border-color .18s ease, box-shadow .18s ease;
 }
 .request-card:hover {
-  border-color: #BAC5D0;
+  border-color: var(--po-border-strong);
   box-shadow: 0 4px 14px rgba(26,34,51,.07);
 }
 .request-top {
@@ -279,7 +337,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   flex-wrap: wrap;
 }
 .request-number {
-  color: var(--po-primary);
+  color: var(--po-primary-text);
   font-family: 'IBM Plex Mono', monospace;
   font-size: 12px;
   font-weight: 600;
@@ -293,9 +351,9 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   font-weight: 700;
   letter-spacing: .045em;
 }
-.type-tag.created { background: #FBF0E2; color: #A7651F; }
-.type-tag.received { background: #E7F4ED; color: #176B45; }
-.pending-tag { background: #EEF0F3; color: #5C6B7A; }
+.type-tag.created { background: var(--po-warn-bg); color: var(--po-warn); }
+.type-tag.received { background: var(--po-success-bg); color: var(--po-success); }
+.pending-tag { background: var(--po-subtle); color: var(--po-muted); }
 .request-card h3 {
   color: var(--po-text);
   font-size: 19px;
@@ -325,7 +383,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   font-size: 13px;
   margin-bottom: 17px;
 }
-.error { color: #B42318; background: #F8EAE8; border: 1px solid #EBC8C4; }
+.error { color: var(--po-danger); background: var(--po-danger-bg); border: 1px solid var(--po-danger-border); }
 .state-panel {
   text-align: center;
   padding: 50px 20px;
@@ -353,5 +411,31 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .details-grid { grid-template-columns: 1fr 1fr; gap: 14px 10px; }
   .section-heading { align-items: flex-start; }
   .request-top { align-items: flex-start; }
+}
+/* ---- Phone (≤760px): readable type + 44px touch targets ---- */
+@media (max-width: 760px) {
+  .eyebrow { font-size: 13px; }
+  .subtitle, .section-heading p { font-size: 15px; }
+  button { font-size: 15px; min-height: 44px; }
+  .summary-label { font-size: 15px; }
+  .summary-note { font-size: 13px; }
+  .queue-count { font-size: 13px; }
+  .feedback { font-size: 15px; }
+  .state-panel p { font-size: 15px; }
+  .request-number { font-size: 14px; }
+  .type-tag, .pending-tag { font-size: 13px; }
+  .quantity { font-size: 15px; }
+  .details-grid span { font-size: 13px; }
+  .details-grid strong { font-size: 15px; }
+
+  /* readability: comfortable leading, gentler tracking on uppercase labels */
+  h1 { font-size: 26px; letter-spacing: -.5px; }
+  .subtitle, p { line-height: 1.6; }
+  .eyebrow { letter-spacing: .06em; }
+}
+/* ---- Tablet (761–900px): no text under 12px, 44px touch targets (phones get theirs above) ---- */
+@media (min-width: 761px) and (max-width: 900px) {
+  .eyebrow, .summary-note, .type-tag, .pending-tag { font-size: 12px; }
+  button { min-height: 44px; }
 }
 </style>

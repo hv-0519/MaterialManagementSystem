@@ -1,13 +1,14 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import api from '@/services/api'
+import { useToast } from '@/composables/useToast'
 import { PackageCheck, RefreshCw, Check } from 'lucide-vue-next'
 
 const records = ref([])
 const loading = ref(true)
 const busyId = ref(null)
 const error = ref('')
-const notice = ref('')
+const toast = useToast()
 const qtyDrafts = ref({})
 
 function remaining(record) {
@@ -41,20 +42,18 @@ async function loadRecords() {
 async function recordReceipt(record) {
   const qty = Number(qtyDrafts.value[record.id])
   if (!qty || qty <= 0) {
-    error.value = 'Enter a quantity greater than zero.'
+    toast.warning('Enter a quantity greater than zero.')
     return
   }
   if (!window.confirm(`Record receipt of ${qty} ${record.unit} against ${record.po_number}?`)) return
 
   busyId.value = record.id
-  error.value = ''
-  notice.value = ''
   try {
     const response = await api.post(`/material-receiving/${record.id}/receive`, { quantity: qty })
-    notice.value = response.data.message || 'Receipt recorded.'
+    toast.success(response.data.message || `Receipt recorded against ${record.po_number}.`)
     await loadRecords()
   } catch (err) {
-    error.value = err.response?.data?.detail || 'Could not record receipt.'
+    toast.error(err.response?.data?.detail || `Could not record receipt for ${record.po_number}.`)
   } finally {
     busyId.value = null
   }
@@ -90,7 +89,6 @@ onMounted(loadRecords)
     </div>
 
     <div v-if="error" class="feedback error" role="alert">{{ error }}</div>
-    <div v-if="notice" class="feedback success" role="status">{{ notice }}</div>
 
     <div class="section-heading">
       <div>
@@ -151,16 +149,74 @@ onMounted(loadRecords)
   --rc-bg: #F5F6F8;
   --rc-surface: #FFFFFF;
   --rc-border: #DFE3E8;
+  --rc-border-strong: #BAC5D0;
   --rc-text: #1A2233;
   --rc-muted: #5C6B7A;
+  --rc-faint: #8A96A5;
+  --rc-subtle: #EEF0F3;
+  --rc-focus: #8BA2B8;
   --rc-primary: #1F3B57;
-  --rc-accent: #C77D2E;
+  --rc-primary-hover: #2C4F70;
+  --rc-primary-text: #1F3B57;
+  --rc-accent: #A35F1D;
+  --rc-danger: #B42318;
+  --rc-danger-bg: #F8EAE8;
+  --rc-danger-border: #EBC8C4;
+  --rc-success: #176B45;
+  --rc-success-bg: #E7F4ED;
+  --rc-success-border: #B6E4C8;
+  --rc-positive: #2F8F5B;
+  --rc-warn: #A7651F;
+  --rc-warn-bg: #FBF0E2;
+  --rc-info: #3B7A9E;
+  --rc-info-bg: #E9F1F5;
+  --rc-violet: #6A5ACD;
+  --rc-violet-bg: #ECEAFA;
+  --rc-reject: #B64237;
+  --rc-reject-border: #E2B8B3;
+  --rc-reject-border-hover: #C97870;
+  --rc-short: #C04A3D;
+  --rc-low-row: #FBF2F1;
   width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 8px 0 40px;
   color: var(--rc-text);
   animation: fadeUp .3s ease both;
+}
+/* Dark mode: same mechanism as the app toggle (data-theme on <html>) */
+:root[data-theme="dark"] .rc-page {
+  --rc-bg: #16202B;
+  --rc-surface: #1B2633;
+  --rc-border: #344354;
+  --rc-border-strong: #4A5C71;
+  --rc-text: #EDF2F8;
+  --rc-muted: #A9B6C6;
+  --rc-faint: #93A2B5;
+  --rc-subtle: #233040;
+  --rc-focus: #6F8FB0;
+  --rc-primary: #2F5F8F;
+  --rc-primary-hover: #3A6FA3;
+  --rc-primary-text: #9CC3EA;
+  --rc-accent: #E09A48;
+  --rc-danger: #FF9A94;
+  --rc-danger-bg: #3D2329;
+  --rc-danger-border: #6B3A43;
+  --rc-success: #6FDCA3;
+  --rc-success-bg: #173A2D;
+  --rc-success-border: #2C6650;
+  --rc-positive: #5FD08F;
+  --rc-warn: #F3BD68;
+  --rc-warn-bg: #3F3020;
+  --rc-info: #8EBCFF;
+  --rc-info-bg: #1F3550;
+  --rc-violet: #C6AEFF;
+  --rc-violet-bg: #332A4D;
+  --rc-reject: #FF9A94;
+  --rc-reject-border: #6B3A43;
+  --rc-reject-border-hover: #A35A63;
+  --rc-short: #FF9A94;
+  --rc-low-row: #33222A;
 }
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(7px); }
@@ -216,7 +272,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   border: 1px solid var(--rc-border);
   color: var(--rc-text);
 }
-.refresh-btn:hover:not(:disabled) { background: #EEF0F3; }
+.refresh-btn:hover:not(:disabled) { background: var(--rc-subtle); }
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -259,7 +315,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   letter-spacing: -1px;
   line-height: 1.2;
 }
-.summary-note { font-size: 11px; color: #8A96A5; }
+.summary-note { font-size: 11px; color: var(--rc-faint); }
 .section-heading {
   display: flex;
   align-items: center;
@@ -277,7 +333,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   color: var(--rc-muted);
   font-size: 12px;
   white-space: nowrap;
-  background: #EEF0F3;
+  background: var(--rc-subtle);
   border-radius: 5px;
   padding: 6px 9px;
 }
@@ -291,7 +347,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   transition: border-color .18s ease, box-shadow .18s ease;
 }
 .request-card:hover {
-  border-color: #BAC5D0;
+  border-color: var(--rc-border-strong);
   box-shadow: 0 4px 14px rgba(26,34,51,.07);
 }
 .request-top {
@@ -302,7 +358,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   flex-wrap: wrap;
 }
 .request-number {
-  color: var(--rc-primary);
+  color: var(--rc-primary-text);
   font-family: 'IBM Plex Mono', monospace;
   font-size: 12px;
   font-weight: 600;
@@ -316,8 +372,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   font-weight: 700;
   letter-spacing: .045em;
 }
-.type-tag.pending { background: #FBF0E2; color: #A7651F; }
-.type-tag.partial { background: #E9F1F5; color: #3B7A9E; }
+.type-tag.pending { background: var(--rc-warn-bg); color: var(--rc-warn); }
+.type-tag.partial { background: var(--rc-info-bg); color: var(--rc-info); }
 .request-card h3 {
   color: var(--rc-text);
   font-size: 19px;
@@ -349,7 +405,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   font: inherit;
   font-size: 13px;
 }
-.receive-row input:focus { outline: 2px solid #8BA2B8; outline-offset: 1px; }
+.receive-row input:focus { outline: 2px solid var(--rc-focus); outline-offset: 1px; }
 .unit-label { font-size: 12px; color: var(--rc-muted); }
 .card-actions {
   display: flex;
@@ -363,8 +419,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   color: white;
 }
 .approve-btn:hover:not(:disabled) {
-  background: #2C4F70;
-  border-color: #2C4F70;
+  background: var(--rc-primary-hover);
+  border-color: var(--rc-primary-hover);
 }
 .feedback {
   border-radius: 7px;
@@ -372,8 +428,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   font-size: 13px;
   margin-bottom: 17px;
 }
-.error { color: #B42318; background: #F8EAE8; border: 1px solid #EBC8C4; }
-.success { color: #176B45; background: #E7F4ED; border: 1px solid #B6E4C8; }
+.error { color: var(--rc-danger); background: var(--rc-danger-bg); border: 1px solid var(--rc-danger-border); }
+.success { color: var(--rc-success); background: var(--rc-success-bg); border: 1px solid var(--rc-success-border); }
 .state-panel {
   text-align: center;
   padding: 50px 20px;
@@ -394,6 +450,38 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .request-card { padding: 17px; }
   .request-card h3 { font-size: 18px; }
   .receive-row { flex-wrap: wrap; }
-  .card-actions button { flex: 1; }
+  .card-actions button { flex: 1; min-height: 44px; }
+  .receive-row input { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 420px) {
+  .section-heading { align-items: flex-start; }
+  .receive-row label { flex-basis: 100%; }
+  .receive-row input { flex: 1; width: auto; min-width: 0; }
+}
+/* ---- Phone (≤760px): readable type + 44px touch targets ---- */
+@media (max-width: 760px) {
+  .eyebrow { font-size: 13px; }
+  .subtitle, .section-heading p { font-size: 15px; }
+  button { font-size: 15px; min-height: 44px; }
+  .summary-label { font-size: 15px; }
+  .summary-note { font-size: 13px; }
+  .queue-count { font-size: 13px; }
+  .feedback { font-size: 15px; }
+  .state-panel p { font-size: 15px; }
+  .request-number { font-size: 14px; }
+  .type-tag { font-size: 13px; }
+  .quantity { font-size: 15px; }
+  .receive-row label { font-size: 15px; }
+  .unit-label { font-size: 15px; }
+
+  /* readability: comfortable leading, gentler tracking on uppercase labels */
+  h1 { font-size: 26px; letter-spacing: -.5px; }
+  .subtitle, p { line-height: 1.6; }
+  .eyebrow { letter-spacing: .06em; }
+}
+/* ---- Tablet (761–900px): no text under 12px, 44px touch targets (phones get theirs above) ---- */
+@media (min-width: 761px) and (max-width: 900px) {
+  .eyebrow, .summary-note, .type-tag { font-size: 12px; }
+  button, .receive-row input { min-height: 44px; }
 }
 </style>

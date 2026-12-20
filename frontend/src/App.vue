@@ -2,6 +2,7 @@
 import { RouterView } from 'vue-router'
 import AppSidebar from '@/components/AppSidebar.vue'
 import AppHeader from '@/components/AppHeader.vue'
+import ToastHost from '@/components/ToastHost.vue'
 import { ref, onMounted } from 'vue'
 
 const applyTheme = (theme) => {
@@ -47,6 +48,8 @@ const mobileOpen = ref(false)
       </main>
 
     </div>
+
+    <ToastHost />
 
   </div>
 </template>

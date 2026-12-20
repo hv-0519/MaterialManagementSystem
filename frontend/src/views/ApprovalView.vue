@@ -1,6 +1,7 @@
 ﻿<script setup>
 import { onMounted, ref } from 'vue'
 import api from '@/services/api'
+import { useToast } from '@/composables/useToast'
 import { Check, X, RefreshCw, ShieldCheck } from 'lucide-vue-next'
 
 const queue = ref([])
@@ -8,7 +9,7 @@ const approvedToday = ref(0)
 const loading = ref(true)
 const busyId = ref(null)
 const error = ref('')
-const notice = ref('')
+const toast = useToast()
 const rejecting = ref(null)
 const rejectionReason = ref('')
 
@@ -37,14 +38,12 @@ async function loadQueue() {
 async function approveRequest(request) {
   if (!window.confirm(`Approve material request ${request.request_no}?`)) return
   busyId.value = request.id
-  error.value = ''
-  notice.value = ''
   try {
     const response = await api.post(`/material-requests/${request.id}/approve`)
-    notice.value = response.data.message || `${request.request_no} approved.`
+    toast.success(response.data.message || `${request.request_no} approved.`)
     await loadQueue()
   } catch (err) {
-    error.value = err.response?.data?.detail || 'Approval failed.'
+    toast.error(err.response?.data?.detail || `Could not approve ${request.request_no}.`)
   } finally {
     busyId.value = null
   }
@@ -53,30 +52,26 @@ async function approveRequest(request) {
 function startReject(request) {
   rejecting.value = request
   rejectionReason.value = ''
-  error.value = ''
-  notice.value = ''
 }
 
 async function rejectRequest() {
   const request = rejecting.value
   const reason = rejectionReason.value.trim()
   if (!request || !reason) {
-    error.value = 'Enter a rejection reason before continuing.'
+    toast.warning('Enter a rejection reason before continuing.')
     return
   }
 
   busyId.value = request.id
-  error.value = ''
-  notice.value = ''
   try {
     const response = await api.post(`/material-requests/${request.id}/reject`,
       { reason }
     )
-    notice.value = response.data.message || `${request.request_no} rejected.`
+    toast.success(response.data.message || `${request.request_no} rejected.`)
     rejecting.value = null
     await loadQueue()
   } catch (err) {
-    error.value = err.response?.data?.detail || 'Rejection failed.'
+    toast.error(err.response?.data?.detail || `Could not reject ${request.request_no}.`)
   } finally {
     busyId.value = null
   }
@@ -117,7 +112,6 @@ onMounted(loadQueue)
     </div>
 
     <div v-if="error" class="feedback error" role="alert">{{ error }}</div>
-    <div v-if="notice" class="feedback success" role="status">{{ notice }}</div>
 
     <div class="section-heading">
       <div>
@@ -207,16 +201,74 @@ onMounted(loadQueue)
   --ap-bg: #F5F6F8;
   --ap-surface: #FFFFFF;
   --ap-border: #DFE3E8;
+  --ap-border-strong: #BAC5D0;
   --ap-text: #1A2233;
   --ap-muted: #5C6B7A;
+  --ap-faint: #8A96A5;
+  --ap-subtle: #EEF0F3;
+  --ap-focus: #8BA2B8;
   --ap-primary: #1F3B57;
-  --ap-accent: #C77D2E;
+  --ap-primary-hover: #2C4F70;
+  --ap-primary-text: #1F3B57;
+  --ap-accent: #A35F1D;
+  --ap-danger: #B42318;
+  --ap-danger-bg: #F8EAE8;
+  --ap-danger-border: #EBC8C4;
+  --ap-success: #176B45;
+  --ap-success-bg: #E7F4ED;
+  --ap-success-border: #B6E4C8;
+  --ap-positive: #2F8F5B;
+  --ap-warn: #A7651F;
+  --ap-warn-bg: #FBF0E2;
+  --ap-info: #3B7A9E;
+  --ap-info-bg: #E9F1F5;
+  --ap-violet: #6A5ACD;
+  --ap-violet-bg: #ECEAFA;
+  --ap-reject: #B64237;
+  --ap-reject-border: #E2B8B3;
+  --ap-reject-border-hover: #C97870;
+  --ap-short: #C04A3D;
+  --ap-low-row: #FBF2F1;
   width: 100%;
   max-width: 1180px;
   margin: 0 auto;
   padding: 8px 0 40px;
   color: var(--ap-text);
   animation: fadeUp .3s ease both;
+}
+/* Dark mode: same mechanism as the app toggle (data-theme on <html>) */
+:root[data-theme="dark"] .approval-page {
+  --ap-bg: #16202B;
+  --ap-surface: #1B2633;
+  --ap-border: #344354;
+  --ap-border-strong: #4A5C71;
+  --ap-text: #EDF2F8;
+  --ap-muted: #A9B6C6;
+  --ap-faint: #93A2B5;
+  --ap-subtle: #233040;
+  --ap-focus: #6F8FB0;
+  --ap-primary: #2F5F8F;
+  --ap-primary-hover: #3A6FA3;
+  --ap-primary-text: #9CC3EA;
+  --ap-accent: #E09A48;
+  --ap-danger: #FF9A94;
+  --ap-danger-bg: #3D2329;
+  --ap-danger-border: #6B3A43;
+  --ap-success: #6FDCA3;
+  --ap-success-bg: #173A2D;
+  --ap-success-border: #2C6650;
+  --ap-positive: #5FD08F;
+  --ap-warn: #F3BD68;
+  --ap-warn-bg: #3F3020;
+  --ap-info: #8EBCFF;
+  --ap-info-bg: #1F3550;
+  --ap-violet: #C6AEFF;
+  --ap-violet-bg: #332A4D;
+  --ap-reject: #FF9A94;
+  --ap-reject-border: #6B3A43;
+  --ap-reject-border-hover: #A35A63;
+  --ap-short: #FF9A94;
+  --ap-low-row: #33222A;
 }
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(7px); }
@@ -272,7 +324,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   border: 1px solid var(--ap-border);
   color: var(--ap-text);
 }
-.refresh-btn:hover:not(:disabled) { background: #EEF0F3; }
+.refresh-btn:hover:not(:disabled) { background: var(--ap-subtle); }
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -303,7 +355,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   background: var(--ap-primary);
 }
 .summary-card:nth-child(2)::before { background: var(--ap-accent); }
-.summary-card:nth-child(3)::before { background: #2F8F5B; }
+.summary-card:nth-child(3)::before { background: var(--ap-positive); }
 .summary-label, .details-grid span, .remarks > span {
   color: var(--ap-muted);
   font-size: 12px;
@@ -316,7 +368,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   letter-spacing: -1px;
   line-height: 1.2;
 }
-.summary-note { font-size: 11px; color: #8A96A5; }
+.summary-note { font-size: 11px; color: var(--ap-faint); }
 .section-heading {
   display: flex;
   align-items: center;
@@ -334,7 +386,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   color: var(--ap-muted);
   font-size: 12px;
   white-space: nowrap;
-  background: #EEF0F3;
+  background: var(--ap-subtle);
   border-radius: 5px;
   padding: 6px 9px;
 }
@@ -348,7 +400,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   transition: border-color .18s ease, box-shadow .18s ease;
 }
 .request-card:hover {
-  border-color: #BAC5D0;
+  border-color: var(--ap-border-strong);
   box-shadow: 0 4px 14px rgba(26,34,51,.07);
 }
 .request-top {
@@ -359,7 +411,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   flex-wrap: wrap;
 }
 .request-number {
-  color: var(--ap-primary);
+  color: var(--ap-primary-text);
   font-family: 'IBM Plex Mono', monospace;
   font-size: 12px;
   font-weight: 600;
@@ -373,9 +425,9 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   font-weight: 700;
   letter-spacing: .045em;
 }
-.type-tag.new { background: #E9F1F5; color: #3B7A9E; }
-.type-tag.advance { background: #ECEAFA; color: #6A5ACD; }
-.pending-tag { background: #FBF0E2; color: #A7651F; }
+.type-tag.new { background: var(--ap-info-bg); color: var(--ap-info); }
+.type-tag.advance { background: var(--ap-violet-bg); color: var(--ap-violet); }
+.pending-tag { background: var(--ap-warn-bg); color: var(--ap-warn); }
 .request-card h3 {
   color: var(--ap-text);
   font-size: 19px;
@@ -420,17 +472,17 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   color: white;
 }
 .approve-btn:hover:not(:disabled) {
-  background: #2C4F70;
-  border-color: #2C4F70;
+  background: var(--ap-primary-hover);
+  border-color: var(--ap-primary-hover);
 }
 .reject-btn {
   background: var(--ap-surface);
-  border: 1px solid #E2B8B3;
-  color: #B64237;
+  border: 1px solid var(--ap-reject-border);
+  color: var(--ap-reject);
 }
 .reject-btn:hover:not(:disabled) {
-  background: #F8EAE8;
-  border-color: #C97870;
+  background: var(--ap-danger-bg);
+  border-color: var(--ap-reject-border-hover);
 }
 .feedback {
   border-radius: 7px;
@@ -438,8 +490,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   font-size: 13px;
   margin-bottom: 17px;
 }
-.error { color: #B42318; background: #F8EAE8; border: 1px solid #EBC8C4; }
-.success { color: #176B45; background: #E7F4ED; border: 1px solid #B6E4C8; }
+.error { color: var(--ap-danger); background: var(--ap-danger-bg); border: 1px solid var(--ap-danger-border); }
+.success { color: var(--ap-success); background: var(--ap-success-bg); border: 1px solid var(--ap-success-border); }
 .state-panel {
   text-align: center;
   padding: 50px 20px;
@@ -478,14 +530,14 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   min-height: 105px;
   resize: vertical;
   border: 1px solid var(--ap-border);
-  background: #F5F6F8;
+  background: var(--ap-bg);
   color: var(--ap-text);
   border-radius: 7px;
   padding: 12px;
   font: inherit;
   font-size: 13px;
 }
-.reject-modal textarea:focus { outline: 2px solid #8BA2B8; outline-offset: 1px; }
+.reject-modal textarea:focus { outline: 2px solid var(--ap-focus); outline-offset: 1px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 19px; }
 @media (max-width: 900px) {
   .details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -507,6 +559,37 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .section-heading { align-items: flex-start; }
   .request-top { align-items: flex-start; }
   .modal-actions button { flex: 1; }
+  .card-actions { flex-direction: column-reverse; }
+  .card-actions button { width: 100%; }
+}
+/* ---- Phone (≤760px): readable type + 44px touch targets ---- */
+@media (max-width: 760px) {
+  .eyebrow { font-size: 13px; }
+  .subtitle, .section-heading p { font-size: 15px; }
+  button { font-size: 15px; min-height: 44px; }
+  .summary-label { font-size: 15px; }
+  .summary-note { font-size: 13px; }
+  .queue-count { font-size: 13px; }
+  .feedback { font-size: 15px; }
+  .state-panel p { font-size: 15px; }
+  .request-number { font-size: 14px; }
+  .type-tag, .pending-tag { font-size: 13px; }
+  .quantity { font-size: 15px; }
+  .details-grid span, .remarks > span { font-size: 13px; }
+  .details-grid strong { font-size: 15px; }
+  .remarks p { font-size: 15px; }
+  .reject-modal p { font-size: 15px; }
+  .reject-modal textarea { font-size: 16px; }
+
+  /* readability: comfortable leading, gentler tracking on uppercase labels */
+  h1 { font-size: 26px; letter-spacing: -.5px; }
+  .subtitle, p { line-height: 1.6; }
+  .eyebrow { letter-spacing: .06em; }
+}
+/* ---- Tablet (761–900px): no text under 12px, 44px touch targets (phones get theirs above) ---- */
+@media (min-width: 761px) and (max-width: 900px) {
+  .eyebrow, .summary-note, .type-tag, .pending-tag { font-size: 12px; }
+  button { min-height: 44px; }
 }
 </style>
 
