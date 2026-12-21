@@ -51,6 +51,8 @@ CREATE TABLE products (
   hsn_code varchar(8) DEFAULT NULL,
   description varchar(255) DEFAULT NULL,
   category_id int(11) DEFAULT NULL,
+  material_type VARCHAR(50) DEFAULT NULL,
+  uom VARCHAR(20) DEFAULT NULL,
   ledger_cutoff_at timestamp NULL DEFAULT NULL COMMENT 'Hide stock_transactions older than this when rendering the ledger drawer. NULL = use global cutoff.',
   PRIMARY KEY (id),
   KEY fk_created_by (created_by),
